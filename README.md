@@ -70,8 +70,6 @@ HotspotAI/
 └─ hotspots/           # 报告与 CSV 输出目录
 ```
 
-`.venv/`（虚拟环境）、`build/`、`dist/`（打包产物）、`hotspots/`（报告）、`config.json`（含 Key）都不入库。
-
 界面与爬虫完全解耦：`crawler.py` 不 import 任何 `QtWidgets`，可以单独在命令行或别的 GUI 里复用。
 
 ## 配置项（config.json）
