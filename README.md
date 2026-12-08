@@ -21,17 +21,19 @@
 
 ![报告示例](docs/报告示例.png)
 
-## 快速开始
+## 下载与安装
 
-### 用打包好的 exe（Windows，免装环境）
+### 方式一：免安装版（Windows，不用装 Python）
 
-1. 解压发布包，双击 `HotspotAI.exe`。
-2. 首次运行会在 exe 同级生成 `config.json`，进「配置 → AI 分析」填自己的 DeepSeek API Key，点「保存」。
+下载 [HotspotAI_v1.0.0_win64.zip](https://github.com/MoBazinga/HotspotAI/releases/download/v1.0.0/HotspotAI_v1.0.0_win64.zip)（46 MB），解压后直接双击 `HotspotAI.exe`。
+
+1. 首次运行会在 exe 同级生成 `config.json`；
+2. 进「配置 → AI 分析」填自己的 DeepSeek API Key，点「保存」；
 3. 回「工作台」点「开始抓取」，抓完自动生成报告并打开浏览器。
 
-> 发布包不含 API Key。`config.json`、`hotspots/` 都在 exe 同级目录，卸载直接删文件夹。
+> 压缩包不含 API Key，不含任何报告数据。`config.json`、`hotspots/` 都在 exe 同级目录，卸载直接删文件夹即可。
 
-### 从源码运行
+### 方式二：从源码运行
 
 ```powershell
 git clone https://github.com/MoBazinga/HotspotAI.git
@@ -43,13 +45,15 @@ python -m venv .venv
 
 依赖只有 PySide6、requests、markdown 三个，`requirements.txt` 里已列明。`.venv/` 是每台机器各自生成的本地环境（体积几百 MB、还带本机绝对路径），按惯例不入库，`.gitignore` 已排除；克隆后按上面两行命令重建即可。
 
-### 自己打包
+### 自行打包
 
 ```powershell
 .\.venv\Scripts\python -m PyInstaller --noconfirm --clean --windowed --icon app.ico --name HotspotAI hotspot_spider.py
 ```
 
-产物在 `dist\HotspotAI\`，把 `app.ico` 和 `sources\` 复制到 exe 同级即可（`config.json` 不要打包，避免 API Key 泄露）。
+产物在 `dist\HotspotAI\`（单目录模式，约 110 MB）。把 `app.ico` 和 `sources\` 复制到 exe 同级即可。**不要**把 `config.json` 打进包里，避免 API Key 泄露；exe 首次运行会自己生成空白配置。
+
+> 不建议用 `--onefile`：PySide6 单文件模式启动要 10 秒以上，而且和托盘常驻的退出逻辑容易冲突。
 
 ## 目录结构
 
