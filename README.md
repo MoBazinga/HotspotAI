@@ -1,0 +1,96 @@
+# 全网热点聚合与 AI 智能分析系统（HotspotAI）
+
+把微博、百度、今日头条、澎湃新闻、网易新闻、抖音、央视、哔哩哔哩等平台的公开热榜抓下来，交给 DeepSeek 按统一的类目和口径写成一份带证据链的分析报告，一键在浏览器里打开。
+
+作者：**墨上烟雨** · 版本 v1.0.0 · MIT License
+
+![工作台](docs/工作台.png)
+
+## 它能做什么
+
+- **多平台聚合**：8 个内置热搜源，每源可抓 5–50 条；支持 `sources/*.py` 插件扩展自定义源。
+- **AI 分析报告**：固定 9 类目（时政与治理 / 国际与外交 / 财经与市场 / 科技与产业 / 社会与法治 / 文娱与消费 / 体育 / 天气与生活 / 军事与国防），同事件自动聚合成主题，输出「聚合主题 | 相关热搜 | 核心事件 | 影响与判断」四列表格，末尾给判断句式的趋势总结。
+- **热搜可点**：报告里的每条热搜都回填成原始链接，点开直接跳原平台（微博为话题聚合页）。
+- **费用可见**：按 DeepSeek 高峰/空闲两档价目实时估算每次分析的 token 花费，日志里累计显示。
+- **定时抓取 + 自动分析**：可添加多个时间点，到点自动抓取并生成报告；可选是否自动用浏览器打开。
+- **托盘常驻**：关闭窗口不退出，托盘菜单可「显示主界面 / 立即抓取 / 打开最新报告 / 关于 / 退出」；支持开机自启。
+
+![配置页](docs/配置页.png)
+
+## 报告长什么样
+
+![报告示例](docs/报告示例.png)
+
+## 快速开始
+
+### 用打包好的 exe（Windows，免装环境）
+
+1. 解压发布包，双击 `HotspotAI.exe`。
+2. 首次运行会在 exe 同级生成 `config.json`，进「配置 → AI 分析」填自己的 DeepSeek API Key，点「保存」。
+3. 回「工作台」点「开始抓取」，抓完自动生成报告并打开浏览器。
+
+> 发布包不含 API Key。`config.json`、`hotspots/` 都在 exe 同级目录，卸载直接删文件夹。
+
+### 从源码运行
+
+```powershell
+git clone https://github.com/MoBazinga/HotspotAI.git
+cd HotspotAI
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+.\.venv\Scripts\python hotspot_spider.py     # 日常可用 pythonw.exe 启动，不弹黑框
+```
+
+依赖只有 PySide6、requests、markdown 三个，`requirements.txt` 里已列明。`.venv/` 是每台机器各自生成的本地环境（体积几百 MB、还带本机绝对路径），按惯例不入库，`.gitignore` 已排除；克隆后按上面两行命令重建即可。
+
+### 自己打包
+
+```powershell
+.\.venv\Scripts\python -m PyInstaller --noconfirm --clean --windowed --icon app.ico --name HotspotAI hotspot_spider.py
+```
+
+产物在 `dist\HotspotAI\`，把 `app.ico` 和 `sources\` 复制到 exe 同级即可（`config.json` 不要打包，避免 API Key 泄露）。
+
+## 目录结构
+
+```
+HotspotAI/
+├─ hotspot_spider.py   # 启动器：创建 QApplication、拉起主窗口
+├─ ui_main.py          # 界面层：无边框窗口、工作台/配置两页、托盘、自启、关于
+├─ crawler.py          # 数据层：配置、各平台抓取、DeepSeek 分析、HTML 报告渲染
+├─ sources/            # 可选插件源，放 *.py 自动加载
+├─ docs/               # 截图
+├─ app.ico
+├─ requirements.txt    # PySide6 / requests / markdown
+├─ config.json         # 运行时生成，含 API Key，已在 .gitignore 中
+└─ hotspots/           # 报告与 CSV 输出目录
+```
+
+`.venv/`（虚拟环境）、`build/`、`dist/`（打包产物）、`hotspots/`（报告）、`config.json`（含 Key）都不入库。
+
+界面与爬虫完全解耦：`crawler.py` 不 import 任何 `QtWidgets`，可以单独在命令行或别的 GUI 里复用。
+
+## 配置项（config.json）
+
+| 键 | 说明 |
+| --- | --- |
+| `deepseek_api_key` | DeepSeek API Key |
+| `top_n` | 每个源抓取条数（5–50） |
+| `sources` | 启用的新闻源名称列表 |
+| `auto_analyze` | 抓取完成后是否自动生成 AI 报告 |
+| `schedule_enabled` / `schedule_times` | 定时抓取开关与时间点（`HH:MM`） |
+| `schedule_open_report` | 定时任务完成后是否自动用浏览器打开报告 |
+| `autostart` | 开机自启（写 `HKCU\...\Run`） |
+
+## 说明与边界
+
+- 全部请求都是读取各平台**公开热榜接口**的 GET，不登录、不写入、不做任何互动，不影响平台数据和账号权重；风险仅在于请求过频导致本机 IP 被限流（源间有 1s 级间隔与重试）。
+- 抖音热榜兜底走第三方接口，稳定性不受本项目控制。
+- 报告由 AI 生成，事实、数字、人名、机构请以原始报道为准；对外转载时注意原平台版权。
+- 微博热搜只有「话题」没有单条正文页，报告里的微博链接指向话题聚合页。
+
+## License
+
+[MIT](LICENSE) © 2026 墨上烟雨
+
+![关于](docs/关于.png)
