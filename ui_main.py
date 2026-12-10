@@ -58,11 +58,11 @@ class TitleBar(QWidget):
         layout.addWidget(title)
 
         ver = QLabel(f"v{APP_VERSION}")
-        ver.setStyleSheet("color: #64748b; font-size: 9pt; font-family: 'Arial'; padding-left: 6px;")
+        ver.setStyleSheet("color: #e2e8f0; font-size: 9pt; font-family: 'Arial'; padding-left: 6px;")
         layout.addWidget(ver)
 
         self.lbl_copyright = QLabel(f"© {APP_YEAR} {APP_AUTHOR}")
-        self.lbl_copyright.setStyleSheet("color: #475569; font-size: 9pt; font-family: '楷体'; padding-left: 10px;")
+        self.lbl_copyright.setStyleSheet("color: #ffffff; font-size: 10pt; font-weight: bold; font-family: '楷体'; padding-left: 10px;")
         self.lbl_copyright.setCursor(Qt.PointingHandCursor)
         self.lbl_copyright.setToolTip(f"作者：{APP_AUTHOR}｜点击查看版权与许可信息")
         self.lbl_copyright.mousePressEvent = lambda e: parent.show_about()
