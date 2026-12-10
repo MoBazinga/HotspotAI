@@ -52,7 +52,24 @@ CONFIG_FILE = os.path.join(BASE_DIR, "config.json")
 SOURCES_DIR = os.path.join(BASE_DIR, "sources")
 ICON_FILE = os.path.join(BASE_DIR, "app.ico")
 
-os.makedirs(SOURCES_DIR, exist_ok=True)
+def ensure_dir(path):
+    """创建目录并返回是否可用。
+
+    目录已存在返回 True；万一该路径已被误建成同名文件、或被安全软件占用，
+    只返回 False 而不抛异常——不能因为一个插件目录有问题就让整个程序打不开。
+    """
+    try:
+        if os.path.isdir(path):
+            return True
+        os.makedirs(path, exist_ok=True)
+        return True
+    except FileExistsError:
+        return False
+    except OSError:
+        return False
+
+
+ensure_dir(SOURCES_DIR)
 
 
 # ================= 配置管理 =================
@@ -735,7 +752,8 @@ tbody td:nth-child(2){color:var(--sub);font-size:12.8px}
 
             # 3. 保存为 HTML
             report_dir = os.path.join(BASE_DIR, "hotspots")
-            os.makedirs(report_dir, exist_ok=True)
+            if not ensure_dir(report_dir):
+                raise RuntimeError(f"报告目录不可用：{report_dir}")
             filename = os.path.join(report_dir, "AI分析_{}.html".format(datetime.now().strftime('%Y%m%d_%H%M%S')))
 
             with open(filename, "w", encoding="utf-8") as f:
