@@ -31,9 +31,11 @@ import random
 import re
 import difflib
 import tempfile
+import threading
 import importlib.util
 import webbrowser
 import ctypes
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from urllib.parse import quote
 
@@ -80,14 +82,23 @@ HEADERS = {
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "zh-CN,zh;q=0.9",
 }
-_session = requests.Session()
-_session.headers.update(HEADERS)
+_local = threading.local()
+
+
+def _get_session():
+    """每个线程各自持有一个 Session，避免连接池被多线程共用"""
+    sess = getattr(_local, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        sess.headers.update(HEADERS)
+        _local.session = sess
+    return sess
 
 
 def request_json(url, **kwargs):
     for attempt in range(RETRY + 1):
         try:
-            resp = _session.request("GET", url, timeout=TIMEOUT, **kwargs)
+            resp = _get_session().request("GET", url, timeout=TIMEOUT, **kwargs)
             resp.raise_for_status()
             return resp.json()
         except Exception as e:
@@ -172,8 +183,8 @@ def crawl_douyin(top):
 
 
 def crawl_cctv(top):
-    resp = _session.get("https://news.cctv.com/2019/07/gaiban/cmsdatainterface/page/news_1.jsonp",
-                        params={"cb": "news"}, timeout=TIMEOUT)
+    resp = _get_session().get("https://news.cctv.com/2019/07/gaiban/cmsdatainterface/page/news_1.jsonp",
+                              params={"cb": "news"}, timeout=TIMEOUT)
     resp.encoding = 'utf-8'
     text = resp.text.strip()
     start, end = text.find("("), text.rfind(")")
@@ -221,38 +232,66 @@ class CrawlWorker(QThread):
     data_signal = Signal(list)
     finished_signal = Signal(bool)
 
+    # 同时并发的新闻源数量；每个源本身只发 1~2 个请求，不会把站点压垮
+    MAX_WORKERS = 8
+
     def __init__(self, selected_sources, top_n):
         super().__init__()
-        self.selected_sources = selected_sources
+        self.selected_sources = list(selected_sources)
         self.top_n = top_n
         self._is_running = True
 
     def stop(self):
         self._is_running = False
 
+    def _fetch_one(self, name, func):
+        if not self._is_running:
+            return []
+        return func(self.top_n)
+
     def run(self):
-        all_items = []
-        success_count = 0
+        tasks = []
         for name in self.selected_sources:
-            if not self._is_running: break
             func = SOURCE_REGISTRY.get(name)
-            if not func: continue
-            try:
-                self.log_signal.emit(f"正在抓取 {name} ...", "info")
-                items = func(self.top_n)
-                all_items.extend(items)
-                success_count += 1
-                self.log_signal.emit(f"{name} 抓取完成，获取 {len(items)} 条", "success")
-            except Exception as e:
-                self.log_signal.emit(f"{name} 抓取失败: {e}", "error")
+            if func:
+                tasks.append((name, func))
 
-            for _ in range(15):
-                if not self._is_running: break
-                time.sleep(0.1)
+        if not tasks:
+            self.log_signal.emit("没有可用的新闻源。", "warn")
+            self.data_signal.emit([])
+            self.finished_signal.emit(False)
+            return
 
-        self.data_signal.emit(all_items)
+        workers = min(self.MAX_WORKERS, len(tasks))
+        self.log_signal.emit(f"开始并发抓取 {len(tasks)} 个新闻源（{workers} 线程）...", "info")
+
+        results = {}
+        ok_count = 0
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="crawl") as pool:
+            futures = {}
+            for name, func in tasks:
+                futures[pool.submit(self._fetch_one, name, func)] = name
+
+            for fut in as_completed(futures):
+                name = futures[fut]
+                if not self._is_running:
+                    continue
+                try:
+                    items = fut.result() or []
+                    results[name] = items
+                    ok_count += 1
+                    self.log_signal.emit(f"{name} 抓取完成，获取 {len(items)} 条", "success")
+                except Exception as e:
+                    self.log_signal.emit(f"{name} 抓取失败: {e}", "error")
+
+        # 按用户勾选的源顺序合并，结果顺序稳定
+        all_items = []
+        for name in self.selected_sources:
+            all_items.extend(results.get(name, []))
+
         self.log_signal.emit(f"抓取结束！共获取 {len(all_items)} 条数据。", "success")
-        self.finished_signal.emit(success_count > 0)
+        self.data_signal.emit(all_items)
+        self.finished_signal.emit(ok_count > 0)
 
 
 # ================= 线程：DeepSeek AI 分析任务 =================
