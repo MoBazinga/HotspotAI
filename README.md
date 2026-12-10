@@ -26,7 +26,7 @@
 
 ### 方式一：免安装版（Windows，不用装 Python）
 
-下载 [HotspotAI_v1.0.0_win64.zip](https://github.com/MoBazinga/HotspotAI/releases/download/v1.0.0/HotspotAI_v1.0.0_win64.zip)（46 MB），解压后直接双击 `HotspotAI.exe`。
+下载 [HotspotAI_v1.0.0_win64.zip](https://github.com/MoBazinga/HotspotAI/releases/download/v1.0.0/HotspotAI_v1.0.0_win64.zip)（47 MB），解压后直接双击 `HotspotAI.exe`。
 
 1. 首次运行会在 exe 同级生成 `config.json`；
 2. 进「配置 → AI 分析」填自己的 DeepSeek API Key，点「保存」；
